@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FinOps KPIs • Personal Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  body { 
+    font-family: system-ui, Arial, sans-serif; 
+    margin: 24px; 
+    color: #0f172a; 
+    background: #f8fafc;
+  }
+  h1 { 
+    margin: 0 0 12px 0; 
+    font-size: 22px; 
+  }
+  .muted { 
+    color: #64748b; 
+    font-size: 13px; 
+  }
+  .row { 
+    display: flex; 
+    gap: 12px; 
+    align-items: center; 
+    margin: 6px 0 16px 0; 
+  }
+  select { 
+    padding: 6px 8px; 
+    border: 1px solid #cbd5e1; 
+    border-radius: 8px; 
+    background: white;
+    cursor: pointer;
+  }
+  .grid { 
+    display: grid; 
+    grid-template-columns: repeat(4, 1fr); 
+    gap: 16px; 
+  }
+  .card { 
+    border: 1px solid #e2e8f0; 
+    border-radius: 10px; 
+    padding: 14px; 
+    background: #fff; 
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+  .kpi { 
+    font-size: 14px; 
+    color: #475569; 
+  }
+  .kpi strong { 
+    display: block; 
+    font-size: 22px; 
+    color: #0f172a; 
+    margin-top: 4px; 
+  }
+  canvas { 
+    width: 100% !important; 
+    max-height: 320px !important;
+    height: 320px !important;
+  }
+  h2 {
+    margin: 0 0 8px 0; 
+    font-size: 18px;
+  }
+  .chart-container {
+    position: relative;
+    height: 320px;
+    width: 100%;
+  }
+  .savings {
+    background: #dcfce7;
+    border-color: #86efac;
+  }
+  .savings strong {
+    color: #166534;
+  }
+  @media(max-width:900px){ 
+    .grid{ 
+      grid-template-columns: 1fr; 
+    } 
+  }
+</style>
+</head>
+<body>
+  <div class="row">
+    <h1 style="flex:1;">FinOps KPIs Dashboard</h1>
+    <label class="muted">Environment:</label>
+    <select id="envSel">
+      <option value="all">All</option>
+    </select>
+  </div>
+  <p class="muted">Inter-AZ data transfer, NAT processing, CloudWatch Logs ingest, and EBS waste. Reliability via ALB p95 and 5xx. Updated daily at 06:00 UTC.</p>
+
+  <div class="grid">
+    <div class="card kpi">
+      <div>Inter-AZ GB</div>
+      <strong id="interaz">--</strong>
+    </div>
+    <div class="card kpi">
+      <div>NAT GB</div>
+      <strong id="nat">--</strong>
+    </div>
+    <div class="card kpi">
+      <div>Logs Ingest GB</div>
+      <strong id="logs">--</strong>
+    </div>
+    <div class="card kpi">
+      <div>EBS Zombie GB</div>
+      <strong id="ebs">--</strong>
+    </div>
+  </div>
+
+  <div class="grid" style="margin-top:16px;">
+    <div class="card savings kpi">
+      <div>💰 30-Day Savings</div>
+      <strong id="savings">£0.00</strong>
+    </div>
+    <div class="card kpi">
+      <div>Inter-AZ Cost</div>
+      <strong id="interaz_cost">$0.00</strong>
+    </div>
+    <div class="card kpi">
+      <div>NAT Cost</div>
+      <strong id="nat_cost">$0.00</strong>
+    </div>
+    <div class="card kpi">
+      <div>EBS Unattached Vols</div>
+      <strong id="ebs_cnt">0</strong>
+    </div>
+  </div>
+
+  <div class="grid" style="margin-top:16px;">
+    <div class="card" style="grid-column: span 2;">
+      <h2>Top Log Groups by Ingest</h2>
+      <div class="chart-container">
+        <canvas id="logsChart"></canvas>
+      </div>
+    </div>
+    <div class="card" style="grid-column: span 2;">
+      <h2>Cost Drivers (GB)</h2>
+      <div class="chart-container">
+        <canvas id="costChart"></canvas>
+      </div>
+    </div>
+  </div>
+  
+  <p class="muted" id="asof" style="margin-top:16px;">Loading...</p>
+
+<script>
+let logsChart, costChart;
+
+async function loadEnvs() {
+  try {
+    const r = await fetch('public/environments.json', { cache: 'no-store' });
+    if (!r.ok) return [];
+    const j = await r.json();
+    return j.environments || [];
+  } catch {
+    return [];
+  }
+}
+
+async function loadData(env) {
+  const path = env && env !== 'all' ? `public/latest-${env}.json` : 'public/latest.json';
+  const r = await fetch(path, { cache: 'no-store' });
+  return await r.json();
+}
+
+function ensureChart(ctx, type, data) {
+  if (ctx.id === 'logsChart') {
+    if (logsChart) logsChart.destroy();
+  }
+  if (ctx.id === 'costChart') {
+    if (costChart) costChart.destroy();
+  }
+  
+  const c = new Chart(ctx, {
+    type,
+    data,
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false }
+      },
+      scales: type === 'bar' ? {
+        y: {
+          beginAtZero: true
+        }
+      } : {}
+    }
+  });
+  
+  if (ctx.id === 'logsChart') logsChart = c;
+  else costChart = c;
+}
+
+function render(j) {
+  const k = j.kpis || {};
+  const inter = +(k.interaz_gb || 0);
+  const nat = +(k.nat_gb || 0);
+  const clog = +(k.logs_ingest_gb || 0);
+  const ebs = +(k.ebs_unattached_gb || 0) + +(k.ebs_orphan_snap_gb || 0);
+  const savings = +(k.savings_gbp_30d || 0);
+  const inter_cost = +(k.interaz_cost || 0);
+  const nat_cost = +(k.nat_cost || 0);
+  const ebs_cnt = +(k.ebs_unattached_cnt || 0);
+
+  document.getElementById('interaz').textContent = inter.toFixed(2);
+  document.getElementById('nat').textContent = nat.toFixed(2);
+  document.getElementById('logs').textContent = clog.toFixed(2);
+  document.getElementById('ebs').textContent = ebs.toFixed(2);
+  document.getElementById('savings').textContent = `£${savings.toFixed(2)}`;
+  document.getElementById('interaz_cost').textContent = `$${inter_cost.toFixed(2)}`;
+  document.getElementById('nat_cost').textContent = `$${nat_cost.toFixed(2)}`;
+  document.getElementById('ebs_cnt').textContent = ebs_cnt;
+  document.getElementById('asof').textContent = `As of ${j.date}`;
+
+  const top = j.top_logs || [];
+  ensureChart(document.getElementById('logsChart').getContext('2d'), 'bar', {
+    labels: top.map(x => x.logGroup.length > 40 ? x.logGroup.substring(0, 37) + '...' : x.logGroup),
+    datasets: [{
+      label: 'GB',
+      data: top.map(x => x.ingestGB),
+      backgroundColor: '#3b82f6'
+    }]
+  });
+
+  ensureChart(document.getElementById('costChart').getContext('2d'), 'bar', {
+    labels: ['Inter-AZ', 'NAT', 'Logs', 'EBS Unattached', 'EBS Orphan'],
+    datasets: [{
+      label: 'GB',
+      data: [
+        inter,
+        nat,
+        clog,
+        +(k.ebs_unattached_gb || 0),
+        +(k.ebs_orphan_snap_gb || 0)
+      ],
+      backgroundColor: ['#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#f97316']
+    }]
+  });
+}
+
+async function main() {
+  const envs = await loadEnvs();
+  const sel = document.getElementById('envSel');
+  
+  for (const e of envs) {
+    const opt = document.createElement('option');
+    opt.value = e;
+    opt.textContent = e;
+    sel.appendChild(opt);
+  }
+  
+  const initial = sel.value;
+  render(await loadData(initial));
+  
+  sel.addEventListener('change', async () => render(await loadData(sel.value)));
+}
+
+main().catch(console.error);
+</script>
+</body>
+</html>

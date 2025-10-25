@@ -1,0 +1,54 @@
+# Example terraform.tfvars
+# Copy this to terraform.tfvars and customize with your values
+
+# Required
+account_id = "123456789012"
+
+# Optional - Basic settings
+region  = "eu-west-1"
+project = "finops-lite"
+
+# Optional - Email alerts
+budget_email = "you@example.com"
+sns_email    = "you@example.com"
+
+# Optional - ALB reliability tracking
+alb_target_group_arn = "arn:aws:elasticloadbalancing:eu-west-1:123456789012:targetgroup/my-tg/abc123"
+
+# Optional - Per-environment breakdown
+# Requires resources to be tagged with Environment=prod, Environment=dev, etc.
+env_config_json = <<-EOT
+{
+  "environments": [
+    {
+      "name": "prod",
+      "ce_tag_key": "Environment",
+      "ce_tag_value": "prod",
+      "log_prefix": "/aws/ecs/prod",
+      "ebs_tag_key": "Environment",
+      "ebs_tag_value": "prod"
+    },
+    {
+      "name": "dev",
+      "ce_tag_key": "Environment",
+      "ce_tag_value": "dev",
+      "log_prefix": "/aws/ecs/dev",
+      "ebs_tag_key": "Environment",
+      "ebs_tag_value": "dev"
+    }
+  ]
+}
+EOT
+
+# Optional - Budget thresholds
+budget_total_usd    = 10
+budget_ec2other_usd = 5
+
+# Optional - SLO configuration
+slo_availability_target = 0.999
+latency_objective_ms    = 800
+slo_window_days         = 28
+
+# Optional - Schedules (cron format)
+daily_cron  = "cron(0 6 * * ? *)"    # 06:00 UTC daily
+poller_cron = "cron(0/15 * * * ? *)" # Every 15 minutes

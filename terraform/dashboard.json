@@ -1,0 +1,38 @@
+{
+  "widgets": [
+    {
+      "type":"metric",
+      "x":0,
+      "y":0,
+      "width":12,
+      "height":6,
+      "properties":{
+        "metrics":[
+          [ "Personal/FinOps","InterAZGB",{"stat":"Sum"} ],
+          [ ".","NATProcessingGB",{"stat":"Sum"} ],
+          [ ".","LogsIngestGB",{"stat":"Sum"} ],
+          [ ".","EBSZombieGB",{"stat":"Sum"} ],
+          [ ".","SavingsRealizedGBP",{"stat":"Sum"} ]
+        ],
+        "region":"${region}",
+        "title":"FinOps Cost Drivers"
+      }
+    },
+    {
+      "type":"metric",
+      "x":12,
+      "y":0,
+      "width":12,
+      "height":6,
+      "properties":{
+        "metrics":[
+          [ "Personal/FinOps","LatencyP95Ms",{"stat":"Average"} ],
+          [ ".","Http5xxRate",{"stat":"Average"} ],
+          [ ".","SLOBurnRate",{"stat":"Average"} ]
+        ],
+        "region":"${region}",
+        "title":"Reliability Signals"
+      }
+    }
+  ]
+}

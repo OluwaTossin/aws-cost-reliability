@@ -1,0 +1,29 @@
+[
+  {
+    "date": "2025-10-21",
+    "env": "prod",
+    "label": "Reduce inter-AZ traffic via same-AZ service pinning",
+    "savings_gbp": 12.7,
+    "note": "Configured service mesh to prefer same-AZ backends"
+  },
+  {
+    "date": "2025-10-22",
+    "env": "dev",
+    "label": "Set CloudWatch Logs retention to 7 days",
+    "savings_gbp": 3.1,
+    "note": "Applied to verbose debug log groups"
+  },
+  {
+    "date": "2025-10-23",
+    "label": "EBS cleanup - deleted unattached volumes",
+    "savings_gbp": 6.0,
+    "note": "Removed 42 GB of orphaned volumes from old migrations"
+  },
+  {
+    "date": "2025-10-24",
+    "env": "prod",
+    "label": "NAT Gateway reduction via VPC endpoints",
+    "savings_gbp": 18.5,
+    "note": "Moved S3 and ECR to interface endpoints"
+  }
+]
